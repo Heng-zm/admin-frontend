@@ -23,7 +23,7 @@ function severityVariant(severity: unknown) {
 }
 
 function errorText(error: Record<string, unknown>) {
-  return [error.message, error.error, error.detail, error.traceback, error.exception, error.path, error.location]
+  return [error.message, error.error, error.detail, error.traceback, error.exception, error.path, error.location, error.source, error.fingerprint, error.context]
     .filter(Boolean)
     .map(String)
     .join('\n');
@@ -42,7 +42,7 @@ export default function ErrorsPage() {
   }, [query]);
 
   const errors = useMemo(() => {
-    const list = normalizeList(query.data, ['errors', 'logs', 'items', 'data']);
+    const list = normalizeList(query.data, ['errors', 'logs', 'items', 'data', 'groups', 'recent_errors']);
     const needle = search.trim().toLowerCase();
     if (!needle) return list;
     return list.filter((item) => errorText(item).toLowerCase().includes(needle));
@@ -85,10 +85,10 @@ export default function ErrorsPage() {
       ) : (
         <div className="space-y-3">
           {errors.map((error, index) => {
-            const severity = error.severity ?? error.level ?? error.type ?? 'error';
-            const title = display(error.message ?? error.error ?? error.exception ?? 'Unhandled error');
+            const severity = error.severity ?? error.level ?? error.type ?? error.status ?? 'error';
+            const title = display(error.message ?? error.error ?? error.exception ?? error.source ?? 'Unhandled error');
             const detail = errorText(error);
-            const timestamp = error.timestamp ?? error.created_at ?? error.time ?? error.date;
+            const timestamp = error.timestamp ?? error.created_at ?? error.time ?? error.date ?? error.ts ?? error.last_seen_at;
             return (
               <Card key={index} className="overflow-hidden">
                 <button type="button" className="flex w-full items-start gap-4 p-5 text-left" onClick={() => setExpanded(expanded === index ? null : index)}>

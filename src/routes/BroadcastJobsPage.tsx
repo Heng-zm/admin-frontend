@@ -34,7 +34,8 @@ export default function BroadcastJobsPage() {
   if (query.isLoading) return <div className="space-y-4">{Array.from({ length: 4 }).map((_, index) => <CardSkeleton key={index} />)}</div>;
   if (query.isError) return <EmptyState title="Broadcast jobs unavailable" description={query.error instanceof Error ? query.error.message : 'Could not load broadcast jobs.'} action={<Button onClick={() => query.refetch()}>Retry</Button>} />;
 
-  const jobs = normalizeList(query.data, ['jobs', 'items', 'data', 'results']);
+  const jobs = normalizeList(query.data, ['jobs', 'items', 'data', 'results', 'broadcast_jobs', 'recent_jobs']);
+  const hasLegacyRows = Boolean(query.data && typeof query.data === 'object' && !Array.isArray(query.data) && typeof (query.data as Record<string, unknown>).rows_html === 'string');
 
   return (
     <div className="space-y-5">
@@ -50,7 +51,11 @@ export default function BroadcastJobsPage() {
         <CardHeader><CardTitle>Jobs</CardTitle></CardHeader>
         <CardContent>
           {jobs.length === 0 ? (
-            <EmptyState title="No broadcast jobs" description="The backend returned no scheduled or completed jobs." icon={<Megaphone className="h-6 w-6" />} />
+            hasLegacyRows ? (
+              <EmptyState title="Legacy broadcast rows returned" description="The backend returned HTML table rows instead of structured JSON. For security, this separated frontend does not render backend HTML. Update backend /admin/broadcast/jobs.json to return jobs: [] for full table support." icon={<Megaphone className="h-6 w-6" />} />
+            ) : (
+              <EmptyState title="No broadcast jobs" description="The backend returned no scheduled or completed jobs." icon={<Megaphone className="h-6 w-6" />} />
+            )
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] text-left text-sm">

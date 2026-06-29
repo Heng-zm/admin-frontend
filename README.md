@@ -1,30 +1,36 @@
 # Bot Admin Frontend
 
-A separated React/Vite admin dashboard for an API-only Telegram bot backend.
+Separated React/Vite admin dashboard for the Telegram bot backend.
 
-Backend defaults expected by this frontend:
+## v1.2.0 API fetch/display fix
 
-```env
-BACKEND_ONLY=true
-WEB_ADMIN_FRONTEND_ENABLED=false
-```
+This version fixes the dashboard cards showing `unknown` even when the backend is online. The frontend now reads the real API-only backend fields such as:
 
-The frontend calls only backend API routes. It does not expect HTML pages from the backend.
+- `webhook_ready`
+- `supabase_on`
+- `redis_on`
+- `ffmpeg_ok`
+- `bot_mode`
+- `uptime`
+- `counts`
+- `metrics`
+- `performance.web.active_requests`
 
-## What's included
+It also adds safe raw-payload debug panels so you can quickly confirm what each backend endpoint returns without crashing the UI.
 
-- React 18 + Vite + TypeScript
-- Tailwind CSS responsive SaaS dashboard UI
-- Primary/secondary Render backend failover
-- Cookie/session auth with `credentials: include`
-- Dashboard, Live Monitor, Performance, Errors, Broadcast Jobs, Reports, Settings
-- Dark/light/system theme
-- Khmer/English navigation labels
-- PDF report download from `/admin/report.pdf`
-- Error boundary, 404 page, skeleton loading, toasts, empty states
-- Windows npm repair scripts
+## Tech stack
 
-## Backend URLs
+- React 18
+- Vite
+- TypeScript
+- Tailwind CSS
+- TanStack Query
+- React Router
+- Zustand
+- Recharts
+- lucide-react
+
+## Environment
 
 Create `.env` from `.env.example`:
 
@@ -34,45 +40,22 @@ VITE_API_BASE_URL_SECONDARY=https://bot-voice-hesq.onrender.com
 VITE_API_BASE_URLS=https://bot-voice-q52r.onrender.com,https://bot-voice-hesq.onrender.com
 ```
 
-`VITE_API_BASE_URLS` is optional. When present, it is merged with the primary and secondary URLs and de-duplicated.
+## Windows clean install
 
-## Run locally
-
-```bash
-npm install
-npm run dev
-```
-
-Open the URL Vite prints, usually:
-
-```txt
-http://localhost:5173
-```
-
-## Build
-
-```bash
-npm run build
-npm run preview
-```
-
-## Windows fix if npm uses the wrong registry
-
-If you see a URL like this, you are using an old lockfile or wrong npm registry:
-
-```txt
-packages.applied-caas-gateway1.internal.api.openai.org
-```
-
-Use a fresh extracted folder and run:
+If npm tries to use an old/internal registry, run:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\fix_npm_windows.ps1
-npm run dev
 ```
 
-Manual version:
+Or run:
+
+```powershell
+.\clean_install_windows.cmd
+```
+
+Manual commands:
 
 ```powershell
 npm config set registry https://registry.npmjs.org/
@@ -80,61 +63,45 @@ npm config delete proxy
 npm config delete https-proxy
 Remove-Item -Recurse -Force node_modules -ErrorAction SilentlyContinue
 Remove-Item -Force package-lock.json -ErrorAction SilentlyContinue
-Remove-Item -Force npm-shrinkwrap.json -ErrorAction SilentlyContinue
-npm cache clean --force
-npm install --registry=https://registry.npmjs.org/ --prefer-online --no-audit --no-fund
+npm install --registry=https://registry.npmjs.org/ --prefer-online
 npm run dev
 ```
 
-This project intentionally does not include `package-lock.json` and does not depend on ESLint/Babel tooling in the default install path. That avoids stale lockfile registry problems and avoids installing `@babel/parser` just to run the dashboard.
+## Development
 
-## Deploy to Vercel / Netlify / Render Static Site
-
-Set these environment variables in the hosting dashboard:
-
-```env
-VITE_API_BASE_URL=https://bot-voice-q52r.onrender.com
-VITE_API_BASE_URL_SECONDARY=https://bot-voice-hesq.onrender.com
-VITE_API_BASE_URLS=https://bot-voice-q52r.onrender.com,https://bot-voice-hesq.onrender.com
+```bash
+npm install
+npm run dev
 ```
 
-Build command:
+Open the local Vite URL shown in the terminal.
+
+## Production build
 
 ```bash
 npm run build
 ```
 
-Output directory:
+Deploy the generated `dist/` folder to Vercel, Netlify, Cloudflare Pages, Render static site, or any static hosting provider.
 
-```txt
-dist
-```
+## Backend requirements
 
-## Backend CORS reminder
-
-Because the frontend uses cookie/session auth, the backend must allow the deployed frontend origin and credentials.
-
-Typical FastAPI behavior needed on backend:
-
-```txt
-allow_credentials=True
-allow_origins=[your frontend URL]
-```
-
-For cookies across domains, backend cookie settings usually need:
+The backend should allow the deployed frontend origin for credentialed CORS and use cookie settings that work cross-origin:
 
 ```env
+BACKEND_ONLY=true
+WEB_ADMIN_FRONTEND_ENABLED=false
 WEB_COOKIE_SAMESITE=none
 WEB_COOKIE_SECURE=true
+ADMIN_FRONTEND_URL=https://your-frontend-domain.com
+FRONTEND_ALLOWED_ORIGINS=https://your-frontend-domain.com,http://localhost:5173
 ```
 
-Do not expose bot tokens, Supabase service keys, or any backend secrets in this frontend.
+For development-only allow-all CORS, use your backend's explicit development flag if available. Avoid wildcard credentialed CORS in production.
 
-## Important bug fixes in v1.1.0
+## Notes
 
-- Fixed login flow when `/api/admin/auth/login` succeeds but `/api/admin/auth/me` does not return a full profile immediately.
-- Removed stale lockfile risk and internal registry references.
-- Removed default ESLint/Babel install path to avoid `@babel/parser` timeout issues.
-- Improved API headers to avoid unnecessary CORS preflight on GET requests.
-- Improved failover network/timeout messages.
-- Added `clean_install_windows.cmd` and stronger `fix_npm_windows.ps1`.
+- The frontend never stores admin passwords or tokens in localStorage.
+- All API requests use `credentials: "include"` for cookie/session auth.
+- Backend failover uses the primary server first and falls back to secondary on network/server failure.
+- The UI does not render backend-provided HTML strings such as `jobs_html` or `schedules_html`; it displays safe JSON and structured data only.
