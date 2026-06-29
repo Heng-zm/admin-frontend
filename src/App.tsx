@@ -15,6 +15,8 @@ import ErrorsPage from './routes/ErrorsPage';
 import BroadcastJobsPage from './routes/BroadcastJobsPage';
 import ReportsPage from './routes/ReportsPage';
 import SettingsPage from './routes/SettingsPage';
+import ApiExplorerPage from './routes/ApiExplorerPage';
+import DiagnosticsPage from './routes/DiagnosticsPage';
 import NotFoundPage from './routes/NotFoundPage';
 
 function AuthBootstrap({ children }: { children: React.ReactNode }) {
@@ -98,6 +100,8 @@ export default function App() {
           <Route path="errors" element={<ErrorsPage />} />
           <Route path="broadcast" element={<BroadcastJobsPage />} />
           <Route path="reports" element={<ReportsPage />} />
+          <Route path="api-explorer" element={<ApiExplorerPage />} />
+          <Route path="diagnostics" element={<DiagnosticsPage />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />

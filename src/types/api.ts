@@ -57,3 +57,49 @@ export type PerformanceResponse = ApiObject;
 export type ErrorsResponse = ApiObject | ApiObject[];
 export type BroadcastJobsResponse = ApiObject | ApiObject[];
 export type BootstrapResponse = ApiObject;
+
+export interface ApiExplorerEndpoint {
+  label: string;
+  path: string;
+  method: 'GET' | 'POST';
+  description: string;
+  authRequired: boolean;
+  responseType: 'json' | 'blob';
+}
+
+export interface ApiExplorerResult {
+  ok: boolean;
+  path: string;
+  method: string;
+  activeBaseUrl: string;
+  latencyMs: number;
+  fetchedAt: string;
+  data?: unknown;
+  error?: string;
+  status?: number;
+}
+
+export interface DiagnosticsEndpointResult {
+  name: string;
+  path: string;
+  ok: boolean;
+  latencyMs?: number;
+  activeBaseUrl?: string;
+  checkedAt: string;
+  error?: string;
+  status?: number;
+}
+
+export interface DiagnosticsResponse {
+  generatedAt: string;
+  activeBaseUrl: string;
+  configuredBaseUrls: string[];
+  browser: {
+    online: boolean;
+    userAgent: string;
+    language: string;
+    timezone: string;
+  };
+  health: BackendHealthSummary;
+  endpoints: DiagnosticsEndpointResult[];
+}

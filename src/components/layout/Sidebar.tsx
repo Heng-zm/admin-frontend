@@ -1,4 +1,4 @@
-import { BarChart3, Bug, Gauge, LayoutDashboard, Megaphone, Radio, Settings, FileText, ChevronLeft, ChevronRight } from 'lucide-react';
+import { BarChart3, Bug, Gauge, LayoutDashboard, Megaphone, Radio, Settings, FileText, ChevronLeft, ChevronRight, TerminalSquare, Stethoscope } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { cn } from '../../lib/cn';
 import { readSettings, subscribeSettings, type LanguageMode } from '../../lib/storage';
@@ -11,6 +11,8 @@ export const navItems = [
   { href: '/errors', label: 'Errors', km: 'កំហុស', icon: Bug },
   { href: '/broadcast', label: 'Broadcast', km: 'ផ្សព្វផ្សាយ', icon: Megaphone },
   { href: '/reports', label: 'Reports', km: 'របាយការណ៍', icon: FileText },
+  { href: '/api-explorer', label: 'API Explorer', km: 'សាកល្បង API', icon: TerminalSquare },
+  { href: '/diagnostics', label: 'Diagnostics', km: 'ពិនិត្យប្រព័ន្ធ', icon: Stethoscope },
   { href: '/settings', label: 'Settings', km: 'ការកំណត់', icon: Settings },
 ];
 

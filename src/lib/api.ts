@@ -8,6 +8,10 @@ import type {
   LiveResponse,
   LoginResponse,
   PerformanceResponse,
+  ApiExplorerEndpoint,
+  ApiExplorerResult,
+  DiagnosticsResponse,
+  DiagnosticsEndpointResult,
   StatusResponse,
 } from '../types/api';
 
@@ -330,5 +334,110 @@ export async function checkBackendHealth(): Promise<BackendHealthSummary> {
     activeBaseUrl: getActiveBaseUrl() || firstOnline?.url || urls[0] || '',
     servers: results,
     allOffline: results.length === 0 || results.every((result) => !result.online),
+  };
+}
+
+
+export const apiExplorerEndpoints: ApiExplorerEndpoint[] = [
+  { label: 'Ready check', path: '/readyz', method: 'GET', description: 'Primary backend readiness probe.', authRequired: false, responseType: 'json' },
+  { label: 'Ping check', path: '/ping', method: 'GET', description: 'Lightweight backend ping fallback.', authRequired: false, responseType: 'json' },
+  { label: 'Admin session', path: '/api/admin/auth/me', method: 'GET', description: 'Current admin cookie/session status.', authRequired: true, responseType: 'json' },
+  { label: 'Bootstrap', path: '/api/admin/bootstrap', method: 'GET', description: 'Frontend bootstrap payload for admin dashboard.', authRequired: true, responseType: 'json' },
+  { label: 'Status snapshot', path: '/admin/status.json', method: 'GET', description: 'Bot and backend status overview.', authRequired: true, responseType: 'json' },
+  { label: 'Live metrics', path: '/admin/live.json', method: 'GET', description: 'Live monitor metrics and queue/activity details.', authRequired: true, responseType: 'json' },
+  { label: 'Performance', path: '/admin/performance.json', method: 'GET', description: 'Request, worker, and concurrency performance payload.', authRequired: true, responseType: 'json' },
+  { label: 'Errors', path: '/admin/errors.json', method: 'GET', description: 'Recent grouped backend error logs.', authRequired: true, responseType: 'json' },
+  { label: 'Broadcast jobs', path: '/admin/broadcast/jobs.json', method: 'GET', description: 'Broadcast job history and progress.', authRequired: true, responseType: 'json' },
+  { label: 'Report PDF', path: '/admin/report.pdf', method: 'GET', description: 'Downloadable PDF report endpoint.', authRequired: true, responseType: 'blob' },
+];
+
+export function getEndpointDefinition(path: string): ApiExplorerEndpoint {
+  return apiExplorerEndpoints.find((endpoint) => endpoint.path === path) ?? apiExplorerEndpoints[0]!;
+}
+
+export async function runApiExplorerEndpoint(path: string): Promise<ApiExplorerResult> {
+  const endpoint = getEndpointDefinition(path);
+  const started = performance.now();
+  try {
+    const data = endpoint.responseType === 'blob'
+      ? await downloadReportPdf()
+      : await apiFetch(endpoint.path, { method: endpoint.method, timeoutMs: 12_000, skipAuthRedirect: !endpoint.authRequired });
+    const latencyMs = Math.round(performance.now() - started);
+    return {
+      ok: true,
+      path: endpoint.path,
+      method: endpoint.method,
+      activeBaseUrl: getActiveBaseUrl(),
+      latencyMs,
+      fetchedAt: new Date().toISOString(),
+      data: endpoint.responseType === 'blob' && data instanceof Blob
+        ? { type: data.type || 'application/octet-stream', size_bytes: data.size, note: 'Blob received. Use Reports page to download it.' }
+        : data,
+    };
+  } catch (error) {
+    const latencyMs = Math.round(performance.now() - started);
+    return {
+      ok: false,
+      path: endpoint.path,
+      method: endpoint.method,
+      activeBaseUrl: getActiveBaseUrl(),
+      latencyMs,
+      fetchedAt: new Date().toISOString(),
+      error: error instanceof Error ? error.message : 'Endpoint request failed.',
+      status: error instanceof ApiError ? error.status : undefined,
+    };
+  }
+}
+
+async function diagnoseEndpoint(name: string, path: string, authRequired = true): Promise<DiagnosticsEndpointResult> {
+  const started = performance.now();
+  try {
+    await apiFetch(path, { method: 'GET', timeoutMs: 8_000, skipAuthRedirect: !authRequired });
+    return {
+      name,
+      path,
+      ok: true,
+      latencyMs: Math.round(performance.now() - started),
+      activeBaseUrl: getActiveBaseUrl(),
+      checkedAt: new Date().toISOString(),
+    };
+  } catch (error) {
+    return {
+      name,
+      path,
+      ok: false,
+      latencyMs: Math.round(performance.now() - started),
+      activeBaseUrl: getActiveBaseUrl(),
+      checkedAt: new Date().toISOString(),
+      error: error instanceof Error ? error.message : 'Diagnostic check failed.',
+      status: error instanceof ApiError ? error.status : undefined,
+    };
+  }
+}
+
+export async function runDiagnostics(): Promise<DiagnosticsResponse> {
+  const health = await checkBackendHealth();
+  const endpointChecks = await Promise.all([
+    diagnoseEndpoint('Admin session', '/api/admin/auth/me', true),
+    diagnoseEndpoint('Bootstrap', '/api/admin/bootstrap', true),
+    diagnoseEndpoint('Status', '/admin/status.json', true),
+    diagnoseEndpoint('Live', '/admin/live.json', true),
+    diagnoseEndpoint('Performance', '/admin/performance.json', true),
+    diagnoseEndpoint('Errors', '/admin/errors.json', true),
+    diagnoseEndpoint('Broadcast jobs', '/admin/broadcast/jobs.json', true),
+  ]);
+
+  return {
+    generatedAt: new Date().toISOString(),
+    activeBaseUrl: getActiveBaseUrl(),
+    configuredBaseUrls: getConfiguredBaseUrls(),
+    browser: {
+      online: navigator.onLine,
+      userAgent: navigator.userAgent,
+      language: navigator.language,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    },
+    health,
+    endpoints: endpointChecks,
   };
 }
