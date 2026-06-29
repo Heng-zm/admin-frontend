@@ -1,27 +1,21 @@
 import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
 
+// This project intentionally avoids @vitejs/plugin-react so npm install does not
+// need Babel/@babel/parser. Vite/esbuild can compile TSX with React's automatic
+// JSX runtime using tsconfig "jsx": "react-jsx".
 export default defineConfig({
-  plugins: [react()],
-  build: {
-    chunkSizeWarningLimit: 900,
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          react: ['react', 'react-dom', 'react-router-dom'],
-          query: ['@tanstack/react-query', 'zustand'],
-          charts: ['recharts'],
-          icons: ['lucide-react'],
-        },
-      },
-    },
-  },
   server: {
     host: '0.0.0.0',
     port: 5173,
+    strictPort: false,
   },
   preview: {
     host: '0.0.0.0',
     port: 4173,
+  },
+  build: {
+    target: 'es2020',
+    sourcemap: false,
+    chunkSizeWarningLimit: 1200,
   },
 });

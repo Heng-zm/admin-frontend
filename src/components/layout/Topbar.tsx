@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { LogOut, Moon, RefreshCw, Sun, UserRound } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -7,10 +8,19 @@ import { logout } from '../../lib/api';
 import { toast } from '../ui/Toast';
 import { useAuthStore } from '../../hooks/useAuth';
 import { useTheme } from '../../hooks/useTheme';
+import { readSettings, subscribeSettings, type LanguageMode } from '../../lib/storage';
 import { navItems } from './Sidebar';
 
-function titleFromPath(pathname: string) {
-  return navItems.find((item) => item.href === pathname)?.label ?? 'Dashboard';
+function useLanguage() {
+  const [language, setLanguage] = useState<LanguageMode>(() => readSettings().language);
+  useEffect(() => subscribeSettings((settings) => setLanguage(settings.language)), []);
+  return language;
+}
+
+function titleFromPath(pathname: string, language: LanguageMode) {
+  const item = navItems.find((navItem) => navItem.href === pathname);
+  if (!item) return language === 'km' ? 'ផ្ទាំងគ្រប់គ្រង' : 'Dashboard';
+  return language === 'km' ? item.km : item.label;
 }
 
 export function Topbar({ onRefresh }: { onRefresh?: () => void }) {
@@ -19,7 +29,8 @@ export function Topbar({ onRefresh }: { onRefresh?: () => void }) {
   const queryClient = useQueryClient();
   const { user, clear } = useAuthStore();
   const { theme, setTheme } = useTheme();
-  const title = titleFromPath(location.pathname);
+  const language = useLanguage();
+  const title = titleFromPath(location.pathname, language);
 
   const logoutMutation = useMutation({
     mutationFn: logout,

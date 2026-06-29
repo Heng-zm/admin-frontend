@@ -57,3 +57,7 @@ textarea { font: inherit; }
 
 .safe-pb { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
 .mono-scroll { scrollbar-width: thin; }
+
+.compact .rounded-2xl { border-radius: 1rem; }
+.compact main { padding-top: 1rem; }
+.compact .p-5 { padding: 1rem; }

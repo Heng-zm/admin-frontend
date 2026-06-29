@@ -94,10 +94,30 @@ function isLikelyJson(response: Response) {
   return response.headers.get('content-type')?.toLowerCase().includes('application/json') ?? false;
 }
 
+function isAbortError(error: unknown) {
+  return error instanceof DOMException && error.name === 'AbortError';
+}
+
+function normalizeNetworkError(error: unknown, baseUrl: string) {
+  if (isAbortError(error)) return new ApiError(`Request timed out while connecting to ${baseUrl}.`, 0, null, baseUrl);
+  if (error instanceof TypeError) return new ApiError(`Network error while connecting to ${baseUrl}.`, 0, null, baseUrl);
+  return error;
+}
+
 async function parseResponse(response: Response) {
   if (response.status === 204) return null;
   if (isLikelyJson(response)) return response.json();
   return response.text();
+}
+
+function buildHeaders(options: RequestInit): HeadersInit {
+  const headers = new Headers(options.headers);
+  if (!headers.has('Accept')) headers.set('Accept', 'application/json, text/plain, */*');
+  const hasBody = options.body !== undefined && options.body !== null;
+  if (hasBody && !(options.body instanceof FormData) && !(options.body instanceof Blob) && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  return headers;
 }
 
 async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number) {
@@ -129,11 +149,7 @@ export async function apiFetch<T = unknown>(path: string, options: ApiFetchOptio
         url,
         {
           ...options,
-          headers: {
-            Accept: 'application/json, text/plain, */*',
-            ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
-            ...options.headers,
-          },
+          headers: buildHeaders(options),
         },
         timeoutMs,
       );
@@ -157,8 +173,9 @@ export async function apiFetch<T = unknown>(path: string, options: ApiFetchOptio
 
       throw new ApiError(message, response.status, data, url);
     } catch (error) {
-      if (error instanceof ApiError && !shouldTryNextServer(error.status)) throw error;
-      lastError = error;
+      const normalized = normalizeNetworkError(error, baseUrl);
+      if (normalized instanceof ApiError && !shouldTryNextServer(normalized.status) && normalized.status !== 0) throw normalized;
+      lastError = normalized;
       continue;
     }
   }
@@ -268,10 +285,12 @@ export async function downloadReportPdf(): Promise<Blob> {
       }
       throw new ApiError(response.statusText || 'PDF download failed.', response.status, null, url);
     } catch (error) {
-      if (error instanceof ApiError && !shouldTryNextServer(error.status)) throw error;
-      lastError = error;
+      const normalized = normalizeNetworkError(error, baseUrl);
+      if (normalized instanceof ApiError && !shouldTryNextServer(normalized.status) && normalized.status !== 0) throw normalized;
+      lastError = normalized;
     }
   }
+  window.dispatchEvent(new CustomEvent('api:backend-unavailable'));
   throw lastError instanceof Error ? lastError : new ApiError('PDF download failed.', 0);
 }
 

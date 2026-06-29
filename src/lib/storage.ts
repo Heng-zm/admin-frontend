@@ -16,13 +16,19 @@ const DEFAULT_SETTINGS: FrontendSettings = {
   language: 'en',
 };
 
+function clampRefreshInterval(value: unknown) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return DEFAULT_SETTINGS.refreshIntervalMs;
+  return Math.max(15_000, Math.min(300_000, number));
+}
+
 export function readSettings(): FrontendSettings {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw) as Partial<FrontendSettings>;
     return {
-      refreshIntervalMs: typeof parsed.refreshIntervalMs === 'number' ? parsed.refreshIntervalMs : DEFAULT_SETTINGS.refreshIntervalMs,
+      refreshIntervalMs: clampRefreshInterval(parsed.refreshIntervalMs),
       theme: parsed.theme === 'light' || parsed.theme === 'dark' || parsed.theme === 'system' ? parsed.theme : DEFAULT_SETTINGS.theme,
       compactMode: Boolean(parsed.compactMode),
       language: parsed.language === 'km' ? 'km' : 'en',
@@ -32,9 +38,23 @@ export function readSettings(): FrontendSettings {
   }
 }
 
+export function applyFrontendPreferences(settings = readSettings()) {
+  document.documentElement.lang = settings.language === 'km' ? 'km' : 'en';
+  document.documentElement.classList.toggle('compact', settings.compactMode);
+}
+
 export function writeSettings(settings: FrontendSettings) {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-  window.dispatchEvent(new CustomEvent('frontend-settings-updated', { detail: settings }));
+  const safeSettings: FrontendSettings = {
+    ...settings,
+    refreshIntervalMs: clampRefreshInterval(settings.refreshIntervalMs),
+  };
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(safeSettings));
+  } catch {
+    // Ignore storage errors. The UI still updates for this session through events.
+  }
+  applyFrontendPreferences(safeSettings);
+  window.dispatchEvent(new CustomEvent('frontend-settings-updated', { detail: safeSettings }));
 }
 
 export function subscribeSettings(callback: (settings: FrontendSettings) => void) {

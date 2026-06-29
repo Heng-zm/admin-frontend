@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AppLayout } from './components/layout/AppLayout';
 import { getMe } from './lib/api';
+import { authSucceeded, extractAuthUser } from './lib/authUser';
 import { useAuthStore } from './hooks/useAuth';
 import { toast } from './components/ui/Toast';
 import { BackendUnavailableScreen } from './components/dashboard/BackendUnavailableScreen';
@@ -26,9 +27,8 @@ function AuthBootstrap({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (authQuery.data) {
-      const user = authQuery.data.user ?? authQuery.data.admin ?? null;
-      const ok = authQuery.data.authenticated ?? authQuery.data.ok ?? Boolean(user);
-      if (ok && user) setUser(user);
+      const user = extractAuthUser(authQuery.data);
+      if (authSucceeded(authQuery.data) && user) setUser(user);
       else clear();
     }
   }, [authQuery.data, clear, setUser]);

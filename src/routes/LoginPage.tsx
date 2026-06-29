@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../co
 import { Input } from '../components/ui/Input';
 import { toast } from '../components/ui/Toast';
 import { getMe, login } from '../lib/api';
+import { extractAuthUser } from '../lib/authUser';
 import { useAuthStore } from '../hooks/useAuth';
 
 export default function LoginPage() {
@@ -24,12 +25,21 @@ export default function LoginPage() {
 
   const mutation = useMutation({
     mutationFn: async () => {
-      await login(identifier.trim(), secret);
-      return getMe();
+      const loginResult = await login(identifier.trim(), secret);
+      let me = null;
+      try {
+        me = await getMe();
+      } catch {
+        // Some backend builds return the admin identity directly from login but
+        // do not return a complete /me body immediately. Keep login usable.
+      }
+      const user = extractAuthUser(me) ?? extractAuthUser(loginResult);
+      if (!user) {
+        throw new Error('Login succeeded but admin profile was not returned by the backend. Update /api/admin/auth/me when possible.');
+      }
+      return user;
     },
-    onSuccess: (me) => {
-      const user = me.user ?? me.admin ?? null;
-      if (!user) throw new Error('Login succeeded but admin profile was not returned.');
+    onSuccess: (user) => {
       setUser(user);
       queryClient.invalidateQueries();
       toast.success('Welcome back', 'Admin session is active.');

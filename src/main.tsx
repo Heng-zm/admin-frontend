@@ -6,13 +6,13 @@ import App from './App';
 import './styles/globals.css';
 import { ErrorBoundary } from './components/dashboard/ErrorBoundary';
 import { ToastViewport } from './components/ui/Toast';
-import { readSettings } from './lib/storage';
+import { applyFrontendPreferences, readSettings } from './lib/storage';
 
 const settings = readSettings();
 const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 document.documentElement.classList.toggle('dark', settings.theme === 'dark' || (settings.theme === 'system' && prefersDark));
 
-document.documentElement.lang = settings.language === 'km' ? 'km' : 'en';
+applyFrontendPreferences(settings);
 
 const queryClient = new QueryClient({
   defaultOptions: {
